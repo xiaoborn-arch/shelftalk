@@ -1,12 +1,14 @@
+import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { Card } from '@/components/ui/card';
 import { Pill } from '@/components/ui/pill';
 import { Spacing } from '@/constants/theme';
+import { useDetailLinks } from '@/hooks/use-detail-links';
 import { useTheme } from '@/hooks/use-theme';
 import { getCurrentUser, storesByCategory, type StoreFilter } from '@/lib/queries';
 import { CATEGORIES } from '@/types/models';
@@ -15,6 +17,7 @@ const FILTERS: StoreFilter[] = ['All', ...CATEGORIES];
 
 export default function StoresScreen() {
   const theme = useTheme();
+  const { storeHref } = useDetailLinks();
   const [filter, setFilter] = useState<StoreFilter>('All');
   // Local only in Phase 1; saved follows come later.
   const [followed, setFollowed] = useState<Set<string>>(
@@ -45,7 +48,10 @@ export default function StoresScreen() {
 
       {list.map((store) => (
         <Card key={store.id} style={styles.storeRow}>
-          <View style={styles.storeInfo}>
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => router.push(storeHref(store.id))}
+            style={({ pressed }) => [styles.storeInfo, pressed && styles.pressed]}>
             <View style={styles.nameRow}>
               <ThemedText type="heading">{store.name}</ThemedText>
               {store.verified ? (
@@ -63,7 +69,7 @@ export default function StoresScreen() {
             <ThemedText type="caption" themeColor="textSecondary">
               {store.address}
             </ThemedText>
-          </View>
+          </Pressable>
           <Pill
             label={followed.has(store.id) ? 'Following' : 'Follow'}
             selected={followed.has(store.id)}
@@ -81,4 +87,5 @@ const styles = StyleSheet.create({
   storeRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   storeInfo: { flex: 1, gap: Spacing.half },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  pressed: { opacity: 0.7 },
 });

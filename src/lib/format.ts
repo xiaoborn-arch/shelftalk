@@ -25,3 +25,18 @@ export function initials(name: string): string {
     .slice(0, 2)
     .toUpperCase();
 }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "2026-12-17" → "Dec 17" */
+export function formatShortDate(iso: string): string {
+  const [, month, day] = iso.slice(0, 10).split('-').map(Number);
+  return `${MONTHS[month - 1]} ${day}`;
+}
+
+/** Signed money and percent change, e.g. "−$0.42 (−8.1%)". */
+export function formatChange(delta: number, pct: number): string {
+  if (delta === 0) return '$0.00 (0.0%)';
+  const sign = delta > 0 ? '+' : '−';
+  return `${sign}$${Math.abs(delta).toFixed(2)} (${sign}${Math.abs(pct).toFixed(1)}%)`;
+}

@@ -7,6 +7,8 @@ import type {
   Category,
   Post,
   PriceAlert,
+  PricePoint,
+  PriceRange,
   PriceTrend,
   Product,
   Promotion,
@@ -154,4 +156,179 @@ export function priceAlerts(user: User, limit = 3): PriceAlert[] {
   return alerts
     .sort((a, b) => Math.abs(b.newPrice - b.oldPrice) / b.oldPrice - Math.abs(a.newPrice - a.oldPrice) / a.oldPrice)
     .slice(0, limit);
+}
+
+// ---------- Search ----------
+
+export type ProductSearchResult = {
+  product: Product;
+  cheapest: LatestPrice;
+  store: Store;
+};
+
+/** Products whose name or category contains the query. Word-prefix matches come first. */
+export function searchProducts(query: string): ProductSearchResult[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const results: (ProductSearchResult & { rank: number })[] = [];
+  for (const product of products) {
+    const name = product.name.toLowerCase();
+    const nameHit = name.includes(q);
+    if (!nameHit && !product.category.toLowerCase().includes(q)) continue;
+    const [cheapest] = pricesForProduct(product.id);
+    const store = cheapest && getStore(cheapest.storeId);
+    if (!cheapest || !store) continue;
+    const prefix = name.split(' ').some((word) => word.startsWith(q));
+    results.push({ product, cheapest, store, rank: prefix ? 0 : nameHit ? 1 : 2 });
+  }
+  return results
+    .sort((a, b) => a.rank - b.rank || a.product.name.localeCompare(b.product.name))
+    .map(({ product, cheapest, store }) => ({ product, cheapest, store }));
+}
+
+// ---------- Store detail ----------
+
+const seriesFor = (productId: string, storeId: string) => priceHistory[`${productId}|${storeId}`];
+
+/** Products with price history at a store. */
+export function productsAtStore(storeId: string): Product[] {
+  return products.filter((p) => seriesFor(p.id, storeId)?.length);
+}
+
+export type StorePrice = LatestPrice & { product: Product; date: string };
+
+/** Latest receipt price for every product at a store, with week-over-week trend. */
+export function latestPricesAtStore(storeId: string): StorePrice[] {
+  return productsAtStore(storeId)
+    .map((product) => {
+      const latest = latestPrice(product.id, storeId);
+      const date = seriesFor(product.id, storeId).at(-1)?.date ?? '';
+      return latest ? { ...latest, product, date } : undefined;
+    })
+    .filter((p): p is StorePrice => p !== undefined)
+    .sort((a, b) => a.product.name.localeCompare(b.product.name));
+}
+
+export type SaleItem = {
+  product: Product;
+  price: number;
+  wasPrice: number;
+  pctOff: number;
+};
+
+/** Products priced at least `minPctOff`% below their 90-day average at a store, biggest discount first. */
+export function onSaleAtStore(storeId: string, minPctOff = 5): SaleItem[] {
+  const items: SaleItem[] = [];
+  for (const product of productsAtStore(storeId)) {
+    const recent = seriesFor(product.id, storeId).slice(-90);
+    const price = recent[recent.length - 1].price;
+    const avg = recent.reduce((sum, e) => sum + e.price, 0) / recent.length;
+    const pctOff = ((avg - price) / avg) * 100;
+    if (pctOff >= minPctOff) {
+      items.push({ product, price, wasPrice: Math.round(avg * 100) / 100, pctOff });
+    }
+  }
+  return items.sort((a, b) => b.pctOff - a.pctOff);
+}
+
+export type NewlyCollected = {
+  product: Product;
+  price: number;
+  trend: PriceTrend;
+  /** Date of the receipt that last changed this price. */
+  date: string;
+};
+
+/** Products whose price changed (a new receipt was collected) in the last `days` days, newest first. */
+export function newlyCollectedAtStore(storeId: string, days = 7): NewlyCollected[] {
+  const items: NewlyCollected[] = [];
+  for (const product of productsAtStore(storeId)) {
+    const series = seriesFor(product.id, storeId);
+    for (let i = series.length - 1; i > 0 && i >= series.length - days; i--) {
+      if (series[i].price !== series[i - 1].price) {
+        items.push({
+          product,
+          price: series[i].price,
+          trend: trendOf(series[i].price, series[i - 1].price),
+          date: series[i].date,
+        });
+        break;
+      }
+    }
+  }
+  return items.sort(
+    (a, b) => b.date.localeCompare(a.date) || a.product.name.localeCompare(b.product.name),
+  );
+}
+
+export function storeOffers(storeId: string): Promotion[] {
+  return promotions.filter((p) => p.storeId === storeId);
+}
+
+export function postsForStore(storeId: string): Post[] {
+  return allPosts().filter((p) => p.storeId === storeId);
+}
+
+// ---------- Product detail ----------
+
+const RANGE_DAYS: Record<PriceRange, number> = { week: 7, month: 30, year: 365 };
+
+export type StoreComparison = LatestPrice & { store: Store };
+
+/** Stores that carry a product, cheapest first, with today's price. */
+export function compareAtStores(productId: string): StoreComparison[] {
+  return pricesForProduct(productId)
+    .map((p) => {
+      const store = getStore(p.storeId);
+      return store ? { ...p, store } : undefined;
+    })
+    .filter((p): p is StoreComparison => p !== undefined);
+}
+
+/**
+ * Price history for the chart. With a storeId, that store's prices; otherwise
+ * the daily average across every store that carries the product. The year
+ * view keeps one point per week (ending today) so the chart stays light.
+ */
+export function priceSeries(productId: string, range: PriceRange, storeId?: string): PricePoint[] {
+  const storeIds = storeId ? [storeId] : pricesForProduct(productId).map((p) => p.storeId);
+  const all = storeIds.map((s) => seriesFor(productId, s)).filter((s) => s?.length);
+  if (!all.length) return [];
+
+  // All series end on MOCK_TODAY; align them from the end.
+  const len = Math.min(...all.map((s) => s.length));
+  const start = Math.max(0, len - RANGE_DAYS[range]);
+  const points: PricePoint[] = [];
+  for (let i = start; i < len; i++) {
+    const at = (s: (typeof all)[number]) => s[s.length - len + i];
+    const avg = all.reduce((sum, s) => sum + at(s).price, 0) / all.length;
+    points.push({ date: at(all[0]).date, price: Math.round(avg * 100) / 100 });
+  }
+  if (range !== 'year') return points;
+  return points.filter((_, i) => (points.length - 1 - i) % 7 === 0);
+}
+
+export type SeriesStats = {
+  low: number;
+  high: number;
+  first: number;
+  last: number;
+  change: number;
+  changePct: number;
+};
+
+export function seriesStats(points: PricePoint[]): SeriesStats | undefined {
+  if (!points.length) return undefined;
+  const prices = points.map((p) => p.price);
+  const first = prices[0];
+  const last = prices[prices.length - 1];
+  const change = Math.round((last - first) * 100) / 100;
+  return {
+    low: Math.min(...prices),
+    high: Math.max(...prices),
+    first,
+    last,
+    change,
+    changePct: first ? (change / first) * 100 : 0,
+  };
 }

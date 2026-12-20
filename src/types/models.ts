@@ -86,3 +86,12 @@ export type PriceAlert = {
   newPrice: number;
   date: string;
 };
+
+/** Timeframe for price history charts. */
+export type PriceRange = 'week' | 'month' | 'year';
+
+/** One point on a price history chart (ISO date, yyyy-mm-dd). */
+export type PricePoint = {
+  date: string;
+  price: number;
+};
