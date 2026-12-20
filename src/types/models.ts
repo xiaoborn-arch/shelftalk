@@ -1,0 +1,88 @@
+export type Category = 'Grocery' | 'Gas' | 'Retail' | 'Clothing' | 'Restaurants';
+
+export const CATEGORIES: readonly Category[] = [
+  'Grocery',
+  'Gas',
+  'Retail',
+  'Clothing',
+  'Restaurants',
+] as const;
+
+export type Store = {
+  id: string;
+  name: string;
+  category: Category;
+  address: string;
+  hours: string;
+  distanceMiles: number;
+  verified: boolean;
+};
+
+export type Product = {
+  id: string;
+  name: string;
+  category: Category;
+  unit: string;
+  /** Typical shelf price in dollars, used to seed mock price history. */
+  basePrice: number;
+};
+
+/** One observed price for a product at a store on a given day (ISO date, yyyy-mm-dd). */
+export type PriceEntry = {
+  productId: string;
+  storeId: string;
+  date: string;
+  price: number;
+};
+
+export type PriceTrend = 'up' | 'down' | 'flat';
+
+export type User = {
+  id: string;
+  name: string;
+  handle: string;
+  avatarColor: string;
+  followerIds: string[];
+  followingIds: string[];
+  followedStoreIds: string[];
+  followedProductIds: string[];
+};
+
+export type Reply = {
+  id: string;
+  userId: string;
+  text: string;
+  createdAt: string;
+  upvotes: number;
+  replies: Reply[];
+};
+
+export type Post = {
+  id: string;
+  userId: string;
+  storeId: string;
+  text: string;
+  createdAt: string;
+  upvotes: number;
+  flags: number;
+  replies: Reply[];
+};
+
+export type Promotion = {
+  id: string;
+  storeId: string;
+  productId?: string;
+  headline: string;
+  detail: string;
+  /** Accent color for the promo card background. */
+  color: string;
+};
+
+export type PriceAlert = {
+  id: string;
+  productId: string;
+  storeId: string;
+  oldPrice: number;
+  newPrice: number;
+  date: string;
+};
