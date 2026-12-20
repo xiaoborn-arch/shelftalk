@@ -9,8 +9,9 @@ import { Card } from '@/components/ui/card';
 import { Pill } from '@/components/ui/pill';
 import { Spacing } from '@/constants/theme';
 import { useDetailLinks } from '@/hooks/use-detail-links';
+import { useQueries } from '@/hooks/use-queries';
 import { useTheme } from '@/hooks/use-theme';
-import { getCurrentUser, storesByCategory, type StoreFilter } from '@/lib/queries';
+import { toggleFollowStore, type StoreFilter } from '@/lib/queries';
 import { CATEGORIES } from '@/types/models';
 
 const FILTERS: StoreFilter[] = ['All', ...CATEGORIES];
@@ -18,21 +19,10 @@ const FILTERS: StoreFilter[] = ['All', ...CATEGORIES];
 export default function StoresScreen() {
   const theme = useTheme();
   const { storeHref } = useDetailLinks();
+  const q = useQueries();
   const [filter, setFilter] = useState<StoreFilter>('All');
-  // Local only in Phase 1; saved follows come later.
-  const [followed, setFollowed] = useState<Set<string>>(
-    () => new Set(getCurrentUser().followedStoreIds),
-  );
-
-  const toggleFollow = (id: string) =>
-    setFollowed((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-
-  const list = storesByCategory(filter);
+  const followed = new Set(q.getCurrentUser().followedStoreIds);
+  const list = q.storesByCategory(filter);
 
   return (
     <Screen>
@@ -73,7 +63,7 @@ export default function StoresScreen() {
           <Pill
             label={followed.has(store.id) ? 'Following' : 'Follow'}
             selected={followed.has(store.id)}
-            onPress={() => toggleFollow(store.id)}
+            onPress={() => toggleFollowStore(store.id)}
           />
         </Card>
       ))}

@@ -6,23 +6,19 @@ import { StyleSheet, View } from 'react-native';
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { Card } from '@/components/ui/card';
+import { Pill } from '@/components/ui/pill';
 import { PostCard } from '@/components/ui/post-card';
+import { PostComposer } from '@/components/ui/post-composer';
 import { ProductRow } from '@/components/ui/product-row';
 import { PromoCard } from '@/components/ui/promo-card';
 import { SectionHeader } from '@/components/ui/section-header';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Spacing } from '@/constants/theme';
 import { useDetailLinks } from '@/hooks/use-detail-links';
+import { useQueries } from '@/hooks/use-queries';
 import { useTheme } from '@/hooks/use-theme';
 import { formatPrice, formatShortDate } from '@/lib/format';
-import {
-  getStore,
-  latestPricesAtStore,
-  newlyCollectedAtStore,
-  onSaleAtStore,
-  postsForStore,
-  storeOffers,
-} from '@/lib/queries';
+import { toggleFollowStore } from '@/lib/queries';
 import type { Store } from '@/types/models';
 
 type Tab = 'store' | 'prices' | 'discussion';
@@ -33,11 +29,14 @@ const TABS = [
   { value: 'discussion', label: 'Discussion' },
 ] as const satisfies readonly { value: Tab; label: string }[];
 
-/** Store page, shared by the Home and Stores stacks (see src/app/(home|stores)/store/[id].tsx). */
+/** Store page, shared by every tab's stack (see src/app/(group)/store/[id].tsx). */
 export default function StoreScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const store = getStore(id);
-  const [tab, setTab] = useState<Tab>('store');
+  const { id, tab: initialTab } = useLocalSearchParams<{ id: string; tab?: Tab }>();
+  const q = useQueries();
+  const store = q.getStore(id);
+  const [tab, setTab] = useState<Tab>(
+    initialTab && TABS.some((t) => t.value === initialTab) ? initialTab : 'store',
+  );
 
   if (!store) {
     return (
@@ -62,6 +61,8 @@ export default function StoreScreen() {
 
 function StoreHeader({ store }: { store: Store }) {
   const theme = useTheme();
+  const q = useQueries();
+  const following = q.isFollowingStore(store.id);
   return (
     <Card>
       <View style={styles.nameRow}>
@@ -76,6 +77,12 @@ function StoreHeader({ store }: { store: Store }) {
             accessibilityLabel="Verified store"
           />
         ) : null}
+        <View style={styles.spacer} />
+        <Pill
+          label={following ? 'Following' : 'Follow'}
+          selected={following}
+          onPress={() => toggleFollowStore(store.id)}
+        />
       </View>
       <ThemedText type="small" themeColor="textSecondary">
         {store.category} · {store.distanceMiles.toFixed(1)} mi away
@@ -106,9 +113,10 @@ function Empty({ text }: { text: string }) {
 
 function StoreTab({ store }: { store: Store }) {
   const { productHref, storeHref } = useDetailLinks();
-  const offers = storeOffers(store.id);
-  const onSale = onSaleAtStore(store.id);
-  const fresh = newlyCollectedAtStore(store.id);
+  const q = useQueries();
+  const offers = q.storeOffers(store.id);
+  const onSale = q.onSaleAtStore(store.id);
+  const fresh = q.newlyCollectedAtStore(store.id);
 
   return (
     <>
@@ -171,7 +179,8 @@ function StoreTab({ store }: { store: Store }) {
 
 function PricesTab({ store }: { store: Store }) {
   const { productHref } = useDetailLinks();
-  const prices = latestPricesAtStore(store.id);
+  const q = useQueries();
+  const prices = q.latestPricesAtStore(store.id);
 
   return (
     <>
@@ -201,14 +210,13 @@ function PricesTab({ store }: { store: Store }) {
 }
 
 function DiscussionTab({ store }: { store: Store }) {
-  const posts = postsForStore(store.id);
+  const q = useQueries();
+  const posts = q.postsForStore(store.id);
   return (
     <>
-      <ThemedText type="caption" themeColor="textSecondary">
-        Posting and replying are coming soon.
-      </ThemedText>
+      <PostComposer storeId={store.id} />
       {posts.length ? (
-        posts.map((post) => <PostCard key={post.id} post={post} showActions={false} />)
+        posts.map((post) => <PostCard key={post.id} post={post} />)
       ) : (
         <Empty text="No one has posted about this store yet." />
       )}
@@ -219,6 +227,7 @@ function DiscussionTab({ store }: { store: Store }) {
 const styles = StyleSheet.create({
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   name: { flexShrink: 1 },
+  spacer: { flex: 1 },
   infoLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   listCard: { paddingVertical: 0, gap: 0 },
 });

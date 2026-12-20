@@ -1,5 +1,5 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/components/screen';
@@ -15,14 +15,9 @@ import { Stat } from '@/components/ui/stat';
 import { Spacing } from '@/constants/theme';
 import { useDetailLinks } from '@/hooks/use-detail-links';
 import { useTheme } from '@/hooks/use-theme';
+import { useQueries } from '@/hooks/use-queries';
 import { formatChange, formatPrice } from '@/lib/format';
-import {
-  compareAtStores,
-  getCurrentUser,
-  getProduct,
-  priceSeries,
-  seriesStats,
-} from '@/lib/queries';
+import { toggleFollowProduct } from '@/lib/queries';
 import type { PriceRange, Product } from '@/types/models';
 
 const RANGES = [
@@ -34,10 +29,11 @@ const RANGES = [
 /** "All stores" in the store picker: the chart shows the average across stores. */
 const ALL = 'all';
 
-/** Product page, shared by the Home and Stores stacks (see src/app/(home|stores)/product/[id].tsx). */
+/** Product page, shared by every tab's stack (see src/app/(group)/product/[id].tsx). */
 export default function ProductScreen() {
   const { id, storeId } = useLocalSearchParams<{ id: string; storeId?: string }>();
-  const product = getProduct(id);
+  const q = useQueries();
+  const product = q.getProduct(id);
 
   if (!product) {
     return (
@@ -53,25 +49,20 @@ export default function ProductScreen() {
 
 function ProductDetail({ product, initialStoreId }: { product: Product; initialStoreId?: string }) {
   const theme = useTheme();
+  const q = useQueries();
   const { storeHref } = useDetailLinks();
   const productId = product.id;
-  const comparisons = compareAtStores(productId);
+  const comparisons = q.compareAtStores(productId);
   const cheapest = comparisons[0];
+  const following = q.isFollowingProduct(productId);
 
   const [range, setRange] = useState<PriceRange>('month');
   const [selectedStore, setSelectedStore] = useState<string>(() =>
     initialStoreId && comparisons.some((c) => c.storeId === initialStoreId) ? initialStoreId : ALL,
   );
-  // Local only in Phase 2; saved follows come later.
-  const [following, setFollowing] = useState(() =>
-    getCurrentUser().followedProductIds.includes(productId),
-  );
 
-  const points = useMemo(
-    () => priceSeries(productId, range, selectedStore === ALL ? undefined : selectedStore),
-    [productId, range, selectedStore],
-  );
-  const stats = seriesStats(points);
+  const points = q.priceSeries(productId, range, selectedStore === ALL ? undefined : selectedStore);
+  const stats = q.seriesStats(points);
   const changeColor = !stats
     ? undefined
     : stats.change < 0
@@ -103,7 +94,7 @@ function ProductDetail({ product, initialStoreId }: { product: Product; initialS
         <Pill
           label={following ? 'Following' : 'Follow'}
           selected={following}
-          onPress={() => setFollowing((f) => !f)}
+          onPress={() => toggleFollowProduct(productId)}
         />
       </View>
 

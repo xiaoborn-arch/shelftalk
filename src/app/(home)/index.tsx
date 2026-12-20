@@ -12,20 +12,15 @@ import { PromoCard } from '@/components/ui/promo-card';
 import { SectionHeader } from '@/components/ui/section-header';
 import { Radius, Spacing } from '@/constants/theme';
 import { useDetailLinks } from '@/hooks/use-detail-links';
+import { useQueries } from '@/hooks/use-queries';
 import { useTheme } from '@/hooks/use-theme';
 import { formatPrice } from '@/lib/format';
-import {
-  cheapestNearYou,
-  getPromotions,
-  getStore,
-  searchProducts,
-  trendingPosts,
-} from '@/lib/queries';
 
 const PROMO_WIDTH = 280;
 
 export default function HomeScreen() {
   const theme = useTheme();
+  const q = useQueries();
   const { productHref, storeHref } = useDetailLinks();
   const [query, setQuery] = useState('');
   const searching = query.trim().length > 0;
@@ -77,11 +72,11 @@ export default function HomeScreen() {
             decelerationRate="fast"
             contentContainerStyle={styles.promoRow}
             style={styles.promoScroller}>
-            {getPromotions().map((promo) => (
+            {q.getPromotions().map((promo) => (
               <PromoCard
                 key={promo.id}
                 promo={promo}
-                storeName={getStore(promo.storeId)?.name}
+                storeName={q.getStore(promo.storeId)?.name}
                 href={
                   promo.productId
                     ? productHref(promo.productId, promo.storeId)
@@ -95,7 +90,7 @@ export default function HomeScreen() {
           {/* Cheapest near you */}
           <SectionHeader title="Cheapest near you today" />
           <Card style={styles.listCard}>
-            {cheapestNearYou(5).map((deal, i) => (
+            {q.cheapestNearYou(5).map((deal, i) => (
               <ProductRow
                 key={deal.product.id}
                 title={deal.product.name}
@@ -115,7 +110,7 @@ export default function HomeScreen() {
             actionLabel="See all"
             onAction={() => router.navigate('/community')}
           />
-          {trendingPosts(3).map((post) => (
+          {q.trendingPosts(3).map((post) => (
             <PostCard key={post.id} post={post} showActions={false} />
           ))}
         </>
@@ -126,7 +121,8 @@ export default function HomeScreen() {
 
 function SearchResults({ query }: { query: string }) {
   const { productHref } = useDetailLinks();
-  const results = searchProducts(query);
+  const q = useQueries();
+  const results = q.searchProducts(query);
 
   if (!results.length) {
     return (

@@ -26,6 +26,14 @@
     "plugins": [
       "expo-router",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "ShelfTalk uses your photos so you can attach a receipt.",
+          "cameraPermission": "ShelfTalk uses the camera so you can snap a receipt.",
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#1E9E5A",

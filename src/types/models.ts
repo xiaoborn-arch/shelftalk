@@ -87,6 +87,24 @@ export type PriceAlert = {
   date: string;
 };
 
+/** One line on a submitted receipt. */
+export type ReceiptItem = {
+  productId: string;
+  price: number;
+};
+
+/** A receipt the user submitted. Its prices become that store's prices for `date`. */
+export type Receipt = {
+  id: string;
+  storeId: string;
+  /** Shopping day the prices apply to (ISO date, yyyy-mm-dd). */
+  date: string;
+  createdAt: string;
+  items: ReceiptItem[];
+  /** Local photo of the paper receipt. It stays on the device. */
+  photoUri?: string;
+};
+
 /** Timeframe for price history charts. */
 export type PriceRange = 'week' | 'month' | 'year';
 

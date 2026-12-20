@@ -1,14 +1,21 @@
+import { Link } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { Card } from '@/components/ui/card';
+import { ProductRow } from '@/components/ui/product-row';
+import { SectionHeader } from '@/components/ui/section-header';
 import { Radius, Spacing } from '@/constants/theme';
+import { useQueries } from '@/hooks/use-queries';
 import { useTheme } from '@/hooks/use-theme';
+import { formatShortDate } from '@/lib/format';
 
 export default function ScanScreen() {
   const theme = useTheme();
+  const q = useQueries();
+  const receipts = q.myReceipts();
 
   return (
     <Screen>
@@ -21,22 +28,52 @@ export default function ScanScreen() {
           />
         </View>
         <ThemedText type="subtitle" style={styles.center}>
-          Scan a receipt
+          Share a receipt
         </ThemedText>
         <ThemedText themeColor="textSecondary" style={styles.center}>
-          ShelfTalk reads the store, items and prices, then you review them and share them as
-          verified prices.
+          Pick the store, snap the receipt and enter what you paid. Your prices update ShelfTalk
+          right away, so everyone nearby sees them.
         </ThemedText>
 
-        <View
-          accessibilityRole="button"
-          accessibilityState={{ disabled: true }}
-          style={[styles.button, { backgroundColor: theme.backgroundSelected }]}>
-          <ThemedText type="heading" themeColor="textSecondary">
-            Start scan · Coming in Phase 4
-          </ThemedText>
-        </View>
+        <Link href="/(scan)/new-receipt" asChild>
+          <Pressable
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.button,
+              { backgroundColor: theme.primary },
+              pressed && styles.pressed,
+            ]}>
+            <SymbolView
+              name={{ ios: 'plus.circle.fill', android: 'add_circle' }}
+              size={20}
+              tintColor={theme.onPrimary}
+            />
+            <ThemedText type="heading" style={{ color: theme.onPrimary }}>
+              Add a receipt
+            </ThemedText>
+          </Pressable>
+        </Link>
       </Card>
+
+      <SectionHeader title="Your receipts" />
+      {receipts.length ? (
+        <Card style={styles.listCard}>
+          {receipts.map((receipt, i) => (
+            <ProductRow
+              key={receipt.id}
+              title={q.getStore(receipt.storeId)?.name ?? 'Store'}
+              subtitle={`${receipt.items.length} ${receipt.items.length === 1 ? 'price' : 'prices'} · ${formatShortDate(receipt.date)}`}
+              price={q.receiptTotal(receipt)}
+              href={{ pathname: '/(scan)/receipt/[id]', params: { id: receipt.id } }}
+              divider={i > 0}
+            />
+          ))}
+        </Card>
+      ) : (
+        <ThemedText type="small" themeColor="textSecondary">
+          Receipts you share show up here.
+        </ThemedText>
+      )}
 
       <Card>
         <View style={styles.privacyRow}>
@@ -48,8 +85,8 @@ export default function ScanScreen() {
           <ThemedText type="heading">Your privacy</ThemedText>
         </View>
         <ThemedText type="small" themeColor="textSecondary">
-          Card numbers and names are hidden before anything is shared, and posted prices are
-          anonymous.
+          Receipt photos stay on your phone. Only the store, items and prices are shared, and they
+          are anonymous.
         </ThemedText>
       </Card>
     </Screen>
@@ -68,10 +105,15 @@ const styles = StyleSheet.create({
   center: { textAlign: 'center' },
   button: {
     alignSelf: 'stretch',
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.two,
     paddingVertical: Spacing.three,
     borderRadius: Radius.md,
     marginTop: Spacing.two,
   },
+  pressed: { opacity: 0.8 },
+  listCard: { paddingVertical: 0, gap: 0 },
   privacyRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
 });

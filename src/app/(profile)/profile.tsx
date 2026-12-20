@@ -1,31 +1,29 @@
 import { SymbolView } from 'expo-symbols';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { Avatar } from '@/components/ui/avatar';
 import { Card } from '@/components/ui/card';
-import { PriceTag } from '@/components/ui/price-tag';
+import { ProductRow } from '@/components/ui/product-row';
 import { SectionHeader } from '@/components/ui/section-header';
 import { Radius, Spacing } from '@/constants/theme';
+import { useDetailLinks } from '@/hooks/use-detail-links';
+import { useQueries } from '@/hooks/use-queries';
 import { useTheme } from '@/hooks/use-theme';
+import { confirmAction } from '@/lib/confirm';
 import { formatPrice } from '@/lib/format';
-import {
-  followedProducts,
-  followedStores,
-  getCurrentUser,
-  getProduct,
-  getStore,
-  pricesForProduct,
-  priceAlerts,
-} from '@/lib/queries';
+import { resetLocalData } from '@/lib/queries';
 
 export default function ProfileScreen() {
   const theme = useTheme();
-  const me = getCurrentUser();
-  const stores = followedStores(me);
-  const products = followedProducts(me);
-  const alerts = priceAlerts(me, 3);
+  const q = useQueries();
+  const { productHref, storeHref } = useDetailLinks();
+  const me = q.getCurrentUser();
+  const stores = q.followedStores(me);
+  const products = q.followedProducts(me);
+  const alerts = q.priceAlerts(me, 3);
+  const shared = q.sharedPriceCount();
 
   return (
     <Screen>
@@ -38,12 +36,9 @@ export default function ProfileScreen() {
             @{me.handle}
           </ThemedText>
           <View style={styles.stats}>
-            <ThemedText type="smallBold">
-              {me.followerIds.length} <ThemedText type="small" themeColor="textSecondary">followers</ThemedText>
-            </ThemedText>
-            <ThemedText type="smallBold">
-              {me.followingIds.length} <ThemedText type="small" themeColor="textSecondary">following</ThemedText>
-            </ThemedText>
+            <Count value={me.followerIds.length} label="followers" />
+            <Count value={me.followingIds.length} label="following" />
+            <Count value={shared} label={shared === 1 ? 'price shared' : 'prices shared'} />
           </View>
         </View>
       </Card>
@@ -63,66 +58,117 @@ export default function ProfileScreen() {
 
       {/* Price alerts */}
       <SectionHeader title="Price alerts" />
-      <Card style={styles.listCard}>
-        {alerts.map((alert, i) => {
-          const dropped = alert.newPrice < alert.oldPrice;
-          return (
-            <View key={alert.id} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}>
-              <View style={styles.rowInfo}>
-                <ThemedText type="heading">{getProduct(alert.productId)?.name}</ThemedText>
-                <ThemedText type="caption" themeColor="textSecondary">
-                  {dropped ? 'Dropped' : 'Went up'} from {formatPrice(alert.oldPrice)} at{' '}
-                  {getStore(alert.storeId)?.name} this week
-                </ThemedText>
-              </View>
-              <PriceTag price={alert.newPrice} trend={dropped ? 'down' : 'up'} />
-            </View>
-          );
-        })}
-      </Card>
+      {alerts.length ? (
+        <Card style={styles.listCard}>
+          {alerts.map((alert, i) => {
+            const dropped = alert.newPrice < alert.oldPrice;
+            return (
+              <ProductRow
+                key={alert.id}
+                title={q.getProduct(alert.productId)?.name ?? 'Product'}
+                subtitle={`${dropped ? 'Dropped' : 'Went up'} from ${formatPrice(alert.oldPrice)} at ${
+                  q.getStore(alert.storeId)?.name ?? 'a store'
+                } this week`}
+                price={alert.newPrice}
+                trend={dropped ? 'down' : 'up'}
+                href={productHref(alert.productId, alert.storeId)}
+                divider={i > 0}
+              />
+            );
+          })}
+        </Card>
+      ) : (
+        <Empty text="No price changes on the products you follow this week." />
+      )}
 
       {/* Followed products */}
-      <SectionHeader title="Products you follow" />
-      <Card style={styles.listCard}>
-        {products.map((product, i) => {
-          const best = pricesForProduct(product.id)[0];
-          return (
-            <View key={product.id} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}>
-              <View style={styles.rowInfo}>
-                <ThemedText type="heading">{product.name}</ThemedText>
-                <ThemedText type="caption" themeColor="textSecondary">
-                  {product.unit}
-                  {best ? ` · Best at ${getStore(best.storeId)?.name}` : ''}
-                </ThemedText>
-              </View>
-              {best ? <PriceTag price={best.price} trend={best.trend} /> : null}
-            </View>
-          );
-        })}
-      </Card>
+      <SectionHeader title={`Products you follow (${products.length})`} />
+      {products.length ? (
+        <Card style={styles.listCard}>
+          {products.map((product, i) => {
+            const best = q.pricesForProduct(product.id)[0];
+            const bestStore = best && q.getStore(best.storeId);
+            return (
+              <ProductRow
+                key={product.id}
+                title={product.name}
+                subtitle={`${product.unit}${bestStore ? ` · Best at ${bestStore.name}` : ''}`}
+                price={best?.price}
+                trend={best?.trend}
+                href={productHref(product.id)}
+                divider={i > 0}
+              />
+            );
+          })}
+        </Card>
+      ) : (
+        <Empty text="Tap Follow on any product page to track its price here." />
+      )}
 
       {/* Followed stores */}
-      <SectionHeader title="Stores you follow" />
-      <Card style={styles.listCard}>
-        {stores.map((store, i) => (
-          <View key={store.id} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}>
-            <View style={styles.rowInfo}>
-              <ThemedText type="heading">{store.name}</ThemedText>
-              <ThemedText type="caption" themeColor="textSecondary">
-                {store.category} · {store.distanceMiles.toFixed(1)} mi
-              </ThemedText>
-            </View>
-          </View>
-        ))}
-      </Card>
+      <SectionHeader title={`Stores you follow (${stores.length})`} />
+      {stores.length ? (
+        <Card style={styles.listCard}>
+          {stores.map((store, i) => (
+            <ProductRow
+              key={store.id}
+              title={store.name}
+              subtitle={`${store.category} · ${store.distanceMiles.toFixed(1)} mi`}
+              href={storeHref(store.id)}
+              divider={i > 0}
+            />
+          ))}
+        </Card>
+      ) : (
+        <Empty text="Follow stores from the Stores tab to see their posts first." />
+      )}
+
+      {/* Local data */}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() =>
+          confirmAction(
+            'Reset local data?',
+            'This deletes your posts, replies, votes, follows and receipts on this device.',
+            'Reset',
+            resetLocalData,
+          )
+        }
+        style={({ pressed }) => [styles.reset, { borderColor: theme.border }, pressed && styles.pressed]}>
+        <ThemedText type="smallBold" style={{ color: theme.priceUp }}>
+          Reset local data
+        </ThemedText>
+      </Pressable>
+      <ThemedText type="caption" themeColor="textSecondary" style={styles.center}>
+        Your posts, follows and receipts are saved on this device only for now.
+      </ThemedText>
     </Screen>
+  );
+}
+
+function Count({ value, label }: { value: number; label: string }) {
+  return (
+    <ThemedText type="smallBold">
+      {value}{' '}
+      <ThemedText type="small" themeColor="textSecondary">
+        {label}
+      </ThemedText>
+    </ThemedText>
+  );
+}
+
+function Empty({ text }: { text: string }) {
+  return (
+    <ThemedText type="small" themeColor="textSecondary">
+      {text}
+    </ThemedText>
   );
 }
 
 const styles = StyleSheet.create({
   userCard: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   userInfo: { flex: 1 },
-  stats: { flexDirection: 'row', gap: Spacing.three, marginTop: Spacing.one },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.three, marginTop: Spacing.one },
   plus: {
     borderRadius: Radius.lg,
     borderCurve: 'continuous',
@@ -131,6 +177,13 @@ const styles = StyleSheet.create({
   },
   plusHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   listCard: { paddingVertical: 0, gap: 0 },
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: Spacing.three, gap: Spacing.two },
-  rowInfo: { flex: 1 },
+  reset: {
+    alignItems: 'center',
+    paddingVertical: Spacing.three,
+    borderRadius: Radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginTop: Spacing.four,
+  },
+  pressed: { opacity: 0.6 },
+  center: { textAlign: 'center' },
 });
