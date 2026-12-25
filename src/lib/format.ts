@@ -1,21 +1,14 @@
-import { MOCK_TODAY } from '@/data';
-
-/** The mock app's "now": end of the mock day, so all mock timestamps are in the past. */
-const MOCK_NOW = new Date(`${MOCK_TODAY}T12:00:00Z`).getTime();
-
 export function formatPrice(value: number): string {
   return `$${value.toFixed(2)}`;
 }
 
 /**
- * "5m ago". Mock timestamps are measured from the mock "now". Things the
- * user created on this device have real timestamps, so they are measured
- * from the real clock.
+ * "5m ago". Both mock and user-created timestamps are measured from the
+ * real clock so newly created posts and replies always show "just now".
  */
 export function timeAgo(iso: string): string {
   const time = new Date(iso).getTime();
-  const now = time > MOCK_NOW ? Date.now() : MOCK_NOW;
-  const minutes = Math.max(0, Math.round((now - time) / 60000));
+  const minutes = Math.max(0, Math.round((Date.now() - time) / 60000));
   if (minutes < 1) return 'just now';
   if (minutes < 60) return `${minutes}m ago`;
   const hours = Math.round(minutes / 60);

@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
 import AppTabs from '@/components/app-tabs';
+import WelcomeScreen from '@/components/screens/welcome-screen';
 import { Colors } from '@/constants/theme';
 import { useQueries } from '@/hooks/use-queries';
 import { loadLocalData } from '@/lib/queries';
@@ -46,7 +47,7 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={colorScheme === 'dark' ? darkNavTheme : lightNavTheme}>
       <StatusBar style="auto" />
-      <AppTabs />
+      {q.isOnboardingComplete() ? <AppTabs /> : <WelcomeScreen />}
     </ThemeProvider>
   );
 }

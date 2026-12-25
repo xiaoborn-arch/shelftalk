@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
+import { StoreBadge } from '@/components/ui/badges';
 import { Card } from '@/components/ui/card';
 import { ProductRow } from '@/components/ui/product-row';
 import { SectionHeader } from '@/components/ui/section-header';
@@ -52,6 +53,7 @@ export default function ReceiptScreen() {
         <ProductRow
           title={store?.name ?? 'Store'}
           subtitle={`${formatShortDate(receipt.date)} · ${count} ${count === 1 ? 'item' : 'items'}`}
+          leading={store ? <StoreBadge store={store} /> : undefined}
           price={q.receiptTotal(receipt)}
           priceCaption="total"
           href={store ? storeHref(store.id) : undefined}

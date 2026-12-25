@@ -13,6 +13,7 @@ import { DISPUTED_FLAGS, deletePost, toggleFlag, toggleUpvote } from '@/lib/quer
 import type { Post } from '@/types/models';
 
 import { Avatar } from './avatar';
+import { SourceBadge } from './badges';
 import { Card } from './card';
 
 type Props = {
@@ -49,13 +50,17 @@ export function PostCard({ post, showActions = true, linkToPost = true, onReply,
             {store?.name ?? 'Unknown store'} · {timeAgo(post.createdAt)}
           </ThemedText>
         </View>
-        {disputed ? (
-          <View style={[styles.disputed, { backgroundColor: theme.sponsoredSoft }]}>
-            <ThemedText type="caption" style={{ color: theme.sponsored }}>
-              Disputed
-            </ThemedText>
-          </View>
-        ) : null}
+        <View style={styles.badges}>
+          {disputed ? (
+            <View style={[styles.disputed, { backgroundColor: theme.sponsoredSoft }]}>
+              <ThemedText type="caption" style={{ color: theme.sponsored }}>
+                Disputed
+              </ThemedText>
+            </View>
+          ) : (
+            <SourceBadge source="community" />
+          )}
+        </View>
       </View>
       <ThemedText>{post.text}</ThemedText>
       {disputed ? (
@@ -159,6 +164,7 @@ const styles = StyleSheet.create({
   body: { gap: Spacing.two },
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   headerText: { flex: 1 },
+  badges: { flexShrink: 0, alignItems: 'flex-end' },
   disputed: {
     borderRadius: Radius.pill,
     paddingHorizontal: Spacing.two,

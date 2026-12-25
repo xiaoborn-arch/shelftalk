@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { Avatar } from '@/components/ui/avatar';
+import { StoreBadge } from '@/components/ui/badges';
 import { Card } from '@/components/ui/card';
 import { Composer, type ComposerHandle } from '@/components/ui/composer';
 import { Action, PostCard } from '@/components/ui/post-card';
@@ -63,7 +64,8 @@ export default function PostScreen() {
         <Card style={styles.listCard}>
           <ProductRow
             title={store.name}
-            subtitle={`${store.category} · ${store.distanceMiles.toFixed(1)} mi · ${store.address}`}
+            subtitle={`${store.category} · ${store.distanceKm.toFixed(1)} km · ${store.address}`}
+            leading={<StoreBadge store={store} size={40} shape="circle" />}
             href={storeHref(store.id)}
           />
         </Card>

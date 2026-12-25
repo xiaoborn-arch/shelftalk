@@ -1,9 +1,11 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
+import { ProductThumbnail, StoreBadge } from '@/components/ui/badges';
 import { Card } from '@/components/ui/card';
 import { LineChart } from '@/components/ui/line-chart';
 import { Pill } from '@/components/ui/pill';
@@ -12,7 +14,7 @@ import { ProductRow } from '@/components/ui/product-row';
 import { SectionHeader } from '@/components/ui/section-header';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Stat } from '@/components/ui/stat';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useDetailLinks } from '@/hooks/use-detail-links';
 import { useTheme } from '@/hooks/use-theme';
 import { useQueries } from '@/hooks/use-queries';
@@ -61,6 +63,7 @@ function ProductDetail({ product, initialStoreId }: { product: Product; initialS
     initialStoreId && comparisons.some((c) => c.storeId === initialStoreId) ? initialStoreId : ALL,
   );
 
+  const targetStoreId = selectedStore !== ALL ? selectedStore : cheapest?.storeId;
   const points = q.priceSeries(productId, range, selectedStore === ALL ? undefined : selectedStore);
   const stats = q.seriesStats(points);
   const changeColor = !stats
@@ -77,6 +80,7 @@ function ProductDetail({ product, initialStoreId }: { product: Product; initialS
 
       {/* Header */}
       <View style={styles.header}>
+        <ProductThumbnail product={product} size={56} />
         <View style={styles.headerInfo}>
           <ThemedText type="subtitle">{product.name}</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
@@ -97,6 +101,29 @@ function ProductDetail({ product, initialStoreId }: { product: Product; initialS
           onPress={() => toggleFollowProduct(productId)}
         />
       </View>
+
+      <Pressable
+        accessibilityRole="button"
+        onPress={() =>
+          router.push({
+            pathname: '/(scan)/new-receipt',
+            params: targetStoreId ? { storeId: targetStoreId, productId } : { productId },
+          })
+        }
+        style={({ pressed }) => [
+          styles.updateButton,
+          { backgroundColor: theme.primarySoft },
+          pressed && styles.pressed,
+        ]}>
+        <SymbolView
+          name={{ ios: 'doc.viewfinder', android: 'document_scanner' }}
+          size={18}
+          tintColor={theme.primary}
+        />
+        <ThemedText type="smallBold" themeColor="primary">
+          Update price
+        </ThemedText>
+      </Pressable>
 
       {/* Price history */}
       <Card style={styles.chartCard}>
@@ -140,7 +167,9 @@ function ProductDetail({ product, initialStoreId }: { product: Product; initialS
             <ProductRow
               key={c.storeId}
               title={c.store.name}
-              subtitle={`${c.store.category} · ${c.store.distanceMiles.toFixed(1)} mi`}
+              subtitle={`${c.store.category} · ${c.store.distanceKm.toFixed(1)} km`}
+              leading={<StoreBadge store={c.store} size={40} shape="circle" />}
+              source={c.source}
               price={c.price}
               trend={c.trend}
               priceCaption={`${formatPrice(c.previousPrice)} last week`}
@@ -163,8 +192,18 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
   headerInfo: { flex: 1, gap: Spacing.half },
   cheapestRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginTop: Spacing.one },
+  updateButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.two,
+    paddingVertical: Spacing.two,
+    borderRadius: Radius.md,
+    borderCurve: 'continuous',
+  },
+  pressed: { opacity: 0.75 },
   chartCard: { gap: Spacing.three },
-  storeScroller: { marginHorizontal: -Spacing.three },
+  storeScroller: { marginHorizontal: -Spacing.three, flexGrow: 0, flexShrink: 0 },
   storePills: { paddingHorizontal: Spacing.three, gap: Spacing.two },
   stats: { flexDirection: 'row', gap: Spacing.two },
   listCard: { paddingVertical: 0, gap: 0 },

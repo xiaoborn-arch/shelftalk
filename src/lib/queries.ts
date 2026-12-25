@@ -23,6 +23,7 @@ import type {
   PriceEntry,
   PricePoint,
   PriceRange,
+  PriceSource,
   PriceTrend,
   Product,
   Promotion,
@@ -178,11 +179,35 @@ export function getCurrentUser(): User {
   const me = userById.get(CURRENT_USER_ID);
   if (!me) throw new Error('Mock current user missing');
   const local = getLocalState();
+  const customName = local.profileName?.trim();
+  const customHandle = customName
+    ? customName.toLowerCase().replace(/[^a-z0-9]/g, '') || me.handle
+    : me.handle;
   return {
     ...me,
+    name: customName || me.name,
+    handle: customHandle,
     followedStoreIds: local.followedStoreIds ?? me.followedStoreIds,
     followedProductIds: local.followedProductIds ?? me.followedProductIds,
   };
+}
+
+export const isOnboardingComplete = (): boolean => getLocalState().onboardingComplete;
+export const getUserPostalCode = (): string | undefined => getLocalState().postalCode ?? undefined;
+
+export function completeOnboarding(options?: { name?: string; postalCode?: string }) {
+  const name = options?.name?.trim().slice(0, 40) || null;
+  const postalCode = options?.postalCode?.trim().slice(0, 12) || null;
+  updateLocalState((s) => ({
+    ...s,
+    onboardingComplete: true,
+    profileName: name,
+    postalCode,
+  }));
+}
+
+export function resetOnboarding() {
+  updateLocalState((s) => ({ ...s, onboardingComplete: false }));
 }
 
 export const isFollowingStore = (storeId: string) =>
@@ -212,7 +237,12 @@ export type LatestPrice = {
   price: number;
   previousPrice: number;
   trend: PriceTrend;
+  source: PriceSource;
 };
+
+function priceSourceFor(productId: string, storeId: string, date = MOCK_TODAY): PriceSource {
+  return getDerived().overrides.get(`${productId}|${storeId}`)?.has(date) ? 'community' : 'flyer';
+}
 
 function trendOf(now: number, before: number): PriceTrend {
   if (now > before) return 'up';
@@ -226,7 +256,14 @@ export function latestPrice(productId: string, storeId: string): LatestPrice | u
   if (!series?.length) return undefined;
   const price = series[series.length - 1].price;
   const previousPrice = series[Math.max(0, series.length - 8)].price;
-  return { productId, storeId, price, previousPrice, trend: trendOf(price, previousPrice) };
+  return {
+    productId,
+    storeId,
+    price,
+    previousPrice,
+    trend: trendOf(price, previousPrice),
+    source: priceSourceFor(productId, storeId),
+  };
 }
 
 /** Latest prices for a product at every store that carries it, cheapest first. */
@@ -247,9 +284,10 @@ export type CheapestDeal = {
 };
 
 /** Products where the cheapest nearby store beats a competitor by the most money. */
-export function cheapestNearYou(limit = 5): CheapestDeal[] {
+export function cheapestNearYou(limit = 5, category: StoreFilter = 'All'): CheapestDeal[] {
   const deals: CheapestDeal[] = [];
   for (const product of products) {
+    if (category !== 'All' && product.category !== category) continue;
     const [best, competitor] = pricesForProduct(product.id);
     const bestStore = best && getStore(best.storeId);
     const competitorStore = competitor && getStore(competitor.storeId);
@@ -272,7 +310,7 @@ export type StoreFilter = Category | 'All';
 
 export function storesByCategory(filter: StoreFilter): Store[] {
   const list = filter === 'All' ? stores : stores.filter((s) => s.category === filter);
-  return [...list].sort((a, b) => a.distanceMiles - b.distanceMiles);
+  return [...list].sort((a, b) => a.distanceKm - b.distanceKm);
 }
 
 export function allStores(): Store[] {
@@ -291,11 +329,18 @@ export function allPosts(filter: PostFilter = 'all'): Post[] {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-/** Most upvoted posts from the last 3 mock days. */
-export function trendingPosts(limit = 3): Post[] {
-  const cutoff = '2026-12-18';
+/** Most upvoted posts from the last 3 days, optionally filtered by store category. */
+export function trendingPosts(limit = 3, category: StoreFilter = 'All'): Post[] {
+  const cutoff = new Date(Date.now() - 3 * 24 * 3_600_000).toISOString();
+  const matchesCategory = (p: Post) =>
+    category === 'All' || getStore(p.storeId)?.category === category;
+  const recent = getDerived()
+    .posts.filter((p) => p.createdAt >= cutoff && matchesCategory(p))
+    .sort((a, b) => b.upvotes - a.upvotes)
+    .slice(0, limit);
+  if (recent.length > 0 || category === 'All') return recent;
   return getDerived()
-    .posts.filter((p) => p.createdAt >= cutoff)
+    .posts.filter(matchesCategory)
     .sort((a, b) => b.upvotes - a.upvotes)
     .slice(0, limit);
 }
@@ -444,6 +489,29 @@ export function searchProducts(query: string): ProductSearchResult[] {
     .map(({ product, cheapest, store }) => ({ product, cheapest, store }));
 }
 
+/** Stores whose name, category, or address contains the query. Word-prefix name matches come first. */
+export function searchStores(query: string): Store[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const results: { store: Store; rank: number }[] = [];
+  for (const store of stores) {
+    const name = store.name.toLowerCase();
+    const nameHit = name.includes(q);
+    if (
+      !nameHit &&
+      !store.category.toLowerCase().includes(q) &&
+      !store.address.toLowerCase().includes(q)
+    ) {
+      continue;
+    }
+    const prefix = name.split(' ').some((word) => word.startsWith(q));
+    results.push({ store, rank: prefix ? 0 : nameHit ? 1 : 2 });
+  }
+  return results
+    .sort((a, b) => a.rank - b.rank || a.store.distanceKm - b.store.distanceKm)
+    .map(({ store }) => store);
+}
+
 // ---------- Store detail ----------
 
 /** Products with price history at a store. */
@@ -470,6 +538,7 @@ export type SaleItem = {
   price: number;
   wasPrice: number;
   pctOff: number;
+  source: PriceSource;
 };
 
 /** Products priced at least `minPctOff`% below their 90-day average at a store, biggest discount first. */
@@ -482,7 +551,13 @@ export function onSaleAtStore(storeId: string, minPctOff = 5): SaleItem[] {
     const avg = recent.reduce((sum, e) => sum + e.price, 0) / recent.length;
     const pctOff = ((avg - price) / avg) * 100;
     if (pctOff >= minPctOff) {
-      items.push({ product, price, wasPrice: Math.round(avg * 100) / 100, pctOff });
+      items.push({
+        product,
+        price,
+        wasPrice: Math.round(avg * 100) / 100,
+        pctOff,
+        source: priceSourceFor(product.id, storeId),
+      });
     }
   }
   return items.sort((a, b) => b.pctOff - a.pctOff);
@@ -494,6 +569,7 @@ export type NewlyCollected = {
   trend: PriceTrend;
   /** Date of the receipt that last changed this price. */
   date: string;
+  source: PriceSource;
 };
 
 /** Products whose price changed (a new receipt was collected) in the last `days` days, newest first. */
@@ -508,6 +584,7 @@ export function newlyCollectedAtStore(storeId: string, days = 7): NewlyCollected
           price: series[i].price,
           trend: trendOf(series[i].price, series[i - 1].price),
           date: series[i].date,
+          source: priceSourceFor(product.id, storeId, series[i].date),
         });
         break;
       }

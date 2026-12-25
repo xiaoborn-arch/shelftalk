@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { Avatar } from '@/components/ui/avatar';
+import { StoreBadge } from '@/components/ui/badges';
 import { Card } from '@/components/ui/card';
 import { ProductRow } from '@/components/ui/product-row';
 import { SectionHeader } from '@/components/ui/section-header';
@@ -13,13 +14,14 @@ import { useQueries } from '@/hooks/use-queries';
 import { useTheme } from '@/hooks/use-theme';
 import { confirmAction } from '@/lib/confirm';
 import { formatPrice } from '@/lib/format';
-import { resetLocalData } from '@/lib/queries';
+import { resetLocalData, resetOnboarding } from '@/lib/queries';
 
 export default function ProfileScreen() {
   const theme = useTheme();
   const q = useQueries();
   const { productHref, storeHref } = useDetailLinks();
   const me = q.getCurrentUser();
+  const postal = q.getUserPostalCode();
   const stores = q.followedStores(me);
   const products = q.followedProducts(me);
   const alerts = q.priceAlerts(me, 3);
@@ -34,6 +36,7 @@ export default function ProfileScreen() {
           <ThemedText type="subtitle">{me.name}</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             @{me.handle}
+            {postal ? ` · ${postal}` : ''}
           </ThemedText>
           <View style={styles.stats}>
             <Count value={me.followerIds.length} label="followers" />
@@ -62,13 +65,16 @@ export default function ProfileScreen() {
         <Card style={styles.listCard}>
           {alerts.map((alert, i) => {
             const dropped = alert.newPrice < alert.oldPrice;
+            const product = q.getProduct(alert.productId);
+            const store = q.getStore(alert.storeId);
             return (
               <ProductRow
                 key={alert.id}
-                title={q.getProduct(alert.productId)?.name ?? 'Product'}
+                title={product?.name ?? 'Product'}
                 subtitle={`${dropped ? 'Dropped' : 'Went up'} from ${formatPrice(alert.oldPrice)} at ${
-                  q.getStore(alert.storeId)?.name ?? 'a store'
+                  store?.name ?? 'a store'
                 } this week`}
+                leading={store ? <StoreBadge store={store} size={40} shape="circle" /> : undefined}
                 price={alert.newPrice}
                 trend={dropped ? 'down' : 'up'}
                 href={productHref(alert.productId, alert.storeId)}
@@ -93,6 +99,7 @@ export default function ProfileScreen() {
                 key={product.id}
                 title={product.name}
                 subtitle={`${product.unit}${bestStore ? ` · Best at ${bestStore.name}` : ''}`}
+                leading={bestStore ? <StoreBadge store={bestStore} size={40} shape="circle" /> : undefined}
                 price={best?.price}
                 trend={best?.trend}
                 href={productHref(product.id)}
@@ -113,7 +120,8 @@ export default function ProfileScreen() {
             <ProductRow
               key={store.id}
               title={store.name}
-              subtitle={`${store.category} · ${store.distanceMiles.toFixed(1)} mi`}
+              subtitle={`${store.category} · ${store.distanceKm.toFixed(1)} km`}
+              leading={<StoreBadge store={store} size={40} shape="circle" />}
               href={storeHref(store.id)}
               divider={i > 0}
             />
@@ -123,7 +131,18 @@ export default function ProfileScreen() {
         <Empty text="Follow stores from the Stores tab to see their posts first." />
       )}
 
-      {/* Local data */}
+      {/* Settings */}
+      <SectionHeader title="Settings" />
+      <Pressable
+        accessibilityRole="button"
+        onPress={resetOnboarding}
+        style={({ pressed }) => [
+          styles.settingButton,
+          { backgroundColor: theme.card, borderColor: theme.border },
+          pressed && styles.pressed,
+        ]}>
+        <ThemedText type="smallBold">Reset Onboarding</ThemedText>
+      </Pressable>
       <Pressable
         accessibilityRole="button"
         onPress={() =>
@@ -139,6 +158,9 @@ export default function ProfileScreen() {
           Reset local data
         </ThemedText>
       </Pressable>
+      <ThemedText type="caption" themeColor="textSecondary" style={styles.center}>
+        Illustrative demo data — prices, offers, and store details are sample local data.
+      </ThemedText>
       <ThemedText type="caption" themeColor="textSecondary" style={styles.center}>
         Your posts, follows and receipts are saved on this device only for now.
       </ThemedText>
@@ -177,12 +199,17 @@ const styles = StyleSheet.create({
   },
   plusHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   listCard: { paddingVertical: 0, gap: 0 },
+  settingButton: {
+    alignItems: 'center',
+    paddingVertical: Spacing.three,
+    borderRadius: Radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   reset: {
     alignItems: 'center',
     paddingVertical: Spacing.three,
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
-    marginTop: Spacing.four,
   },
   pressed: { opacity: 0.6 },
   center: { textAlign: 'center' },

@@ -41,13 +41,14 @@ export function LineChart({ points, height = 180 }: Props) {
   const first = prices[0];
   const last = prices[prices.length - 1];
   const color = last > first ? theme.priceUp : theme.priceDown;
+  const isFlat = high === low;
 
   // Leave room for the end dot on the right edge.
   const plotW = Math.max(0, width - DOT);
   const plotH = height - PAD_Y * 2;
   const x = (i: number) => (i / (points.length - 1)) * plotW;
   const y = (price: number) =>
-    high === low ? PAD_Y + plotH / 2 : PAD_Y + (1 - (price - low) / (high - low)) * plotH;
+    isFlat ? PAD_Y + plotH / 2 : PAD_Y + (1 - (price - low) / (high - low)) * plotH;
 
   const line = points
     .map((p, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(p.price).toFixed(1)}`)
@@ -73,15 +74,17 @@ export function LineChart({ points, height = 180 }: Props) {
                 strokeWidth={1}
                 strokeDasharray="4 4"
               />
-              <Line
-                x1={0}
-                x2={width}
-                y1={y(low)}
-                y2={y(low)}
-                stroke={theme.border}
-                strokeWidth={1}
-                strokeDasharray="4 4"
-              />
+              {!isFlat ? (
+                <Line
+                  x1={0}
+                  x2={width}
+                  y1={y(low)}
+                  y2={y(low)}
+                  stroke={theme.border}
+                  strokeWidth={1}
+                  strokeDasharray="4 4"
+                />
+              ) : null}
               <Path d={area} fill={color} fillOpacity={0.12} />
               <Path
                 d={line}
@@ -105,13 +108,15 @@ export function LineChart({ points, height = 180 }: Props) {
             </ThemedText>
           </View>
         </View>
-        <View style={[styles.yLabels, { height }]}>
+        <View style={[styles.yLabels, isFlat && styles.yLabelsFlat, { height }]}>
           <ThemedText type="caption" themeColor="textSecondary">
             {formatPrice(high)}
           </ThemedText>
-          <ThemedText type="caption" themeColor="textSecondary">
-            {formatPrice(low)}
-          </ThemedText>
+          {!isFlat ? (
+            <ThemedText type="caption" themeColor="textSecondary">
+              {formatPrice(low)}
+            </ThemedText>
+          ) : null}
         </View>
       </View>
     </View>
@@ -123,6 +128,7 @@ const styles = StyleSheet.create({
   plotRow: { flexDirection: 'row', gap: Spacing.two },
   plot: { flex: 1, gap: Spacing.one },
   yLabels: { justifyContent: 'space-between', paddingVertical: PAD_Y - 6 },
+  yLabelsFlat: { justifyContent: 'center' },
   xLabels: { flexDirection: 'row', justifyContent: 'space-between' },
   empty: { alignItems: 'center', justifyContent: 'center' },
 });

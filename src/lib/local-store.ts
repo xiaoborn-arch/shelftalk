@@ -31,6 +31,9 @@ export type LocalState = {
   followedStoreIds: string[] | null;
   followedProductIds: string[] | null;
   receipts: Receipt[];
+  onboardingComplete: boolean;
+  profileName: string | null;
+  postalCode: string | null;
 };
 
 const STORAGE_KEY = 'shelftalk/local-data/v1';
@@ -44,6 +47,9 @@ export const EMPTY_STATE: LocalState = {
   followedStoreIds: null,
   followedProductIds: null,
   receipts: [],
+  onboardingComplete: false,
+  profileName: null,
+  postalCode: null,
 };
 
 let state: LocalState = EMPTY_STATE;

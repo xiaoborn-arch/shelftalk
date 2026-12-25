@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { Stack, router } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
@@ -18,15 +18,44 @@ import type { Product, ReceiptItem } from '@/types/models';
 
 /** New receipt form: store, optional photo, then the prices paid. */
 export default function NewReceiptScreen() {
+  const { storeId: initialStoreId, productId: focusProductId } = useLocalSearchParams<{
+    storeId?: string;
+    productId?: string;
+  }>();
+  return (
+    <NewReceiptForm
+      key={`${initialStoreId ?? ''}|${focusProductId ?? ''}`}
+      initialStoreId={initialStoreId}
+      focusProductId={focusProductId}
+    />
+  );
+}
+
+function NewReceiptForm({
+  initialStoreId,
+  focusProductId,
+}: {
+  initialStoreId?: string;
+  focusProductId?: string;
+}) {
   const theme = useTheme();
   const q = useQueries();
-  const [storeId, setStoreId] = useState<string | undefined>(undefined);
+  const [storeId, setStoreId] = useState<string | undefined>(() =>
+    initialStoreId && q.getStore(initialStoreId) ? initialStoreId : undefined,
+  );
   const [photoUri, setPhotoUri] = useState<string | undefined>(undefined);
   /** Typed price per product id, for the chosen store. */
   const [prices, setPrices] = useState<Record<string, string>>({});
 
   const store = storeId ? q.getStore(storeId) : undefined;
-  const products = storeId ? q.productsAtStore(storeId) : [];
+  const rawProducts = storeId ? q.productsAtStore(storeId) : [];
+  const products =
+    focusProductId && rawProducts.some((p) => p.id === focusProductId)
+      ? [
+          ...rawProducts.filter((p) => p.id === focusProductId),
+          ...rawProducts.filter((p) => p.id !== focusProductId),
+        ]
+      : rawProducts;
 
   const entries = products
     .map((product) => {
@@ -126,6 +155,7 @@ export default function NewReceiptScreen() {
                 storeId={store.id}
                 value={prices[product.id] ?? ''}
                 onChange={(text) => setPrices((p) => ({ ...p, [product.id]: text }))}
+                autoFocus={product.id === focusProductId}
                 divider={i > 0}
               />
             ))}
@@ -165,12 +195,14 @@ function PriceInputRow({
   storeId,
   value,
   onChange,
+  autoFocus = false,
   divider,
 }: {
   product: Product;
   storeId: string;
   value: string;
   onChange: (text: string) => void;
+  autoFocus?: boolean;
   divider: boolean;
 }) {
   const theme = useTheme();
@@ -205,6 +237,7 @@ function PriceInputRow({
         keyboardType="decimal-pad"
         returnKeyType="done"
         maxLength={8}
+        autoFocus={autoFocus}
         accessibilityLabel={`Price paid for ${product.name}`}
         style={[
           styles.priceInput,

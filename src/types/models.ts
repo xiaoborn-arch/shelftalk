@@ -1,4 +1,8 @@
+import type { ImageSourcePropType } from 'react-native';
+
 export type Category = 'Grocery' | 'Gas' | 'Retail' | 'Clothing' | 'Restaurants';
+
+export type PriceSource = 'flyer' | 'community';
 
 export const CATEGORIES: readonly Category[] = [
   'Grocery',
@@ -11,11 +15,13 @@ export const CATEGORIES: readonly Category[] = [
 export type Store = {
   id: string;
   name: string;
+  monogram: string;
   category: Category;
   address: string;
   hours: string;
-  distanceMiles: number;
+  distanceKm: number;
   verified: boolean;
+  flyerUrl?: string;
 };
 
 export type Product = {
@@ -25,6 +31,8 @@ export type Product = {
   unit: string;
   /** Typical shelf price in dollars, used to seed mock price history. */
   basePrice: number;
+  /** Optional local bundled thumbnail image (static require). */
+  image?: ImageSourcePropType;
 };
 
 /** One observed price for a product at a store on a given day (ISO date, yyyy-mm-dd). */

@@ -1,9 +1,10 @@
-import { Link } from 'expo-router';
+import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
+import { StoreBadge } from '@/components/ui/badges';
 import { Card } from '@/components/ui/card';
 import { ProductRow } from '@/components/ui/product-row';
 import { SectionHeader } from '@/components/ui/section-header';
@@ -35,39 +36,42 @@ export default function ScanScreen() {
           right away, so everyone nearby sees them.
         </ThemedText>
 
-        <Link href="/(scan)/new-receipt" asChild>
-          <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.button,
-              { backgroundColor: theme.primary },
-              pressed && styles.pressed,
-            ]}>
-            <SymbolView
-              name={{ ios: 'plus.circle.fill', android: 'add_circle' }}
-              size={20}
-              tintColor={theme.onPrimary}
-            />
-            <ThemedText type="heading" style={{ color: theme.onPrimary }}>
-              Add a receipt
-            </ThemedText>
-          </Pressable>
-        </Link>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/(scan)/new-receipt')}
+          style={({ pressed }) => [
+            styles.button,
+            { backgroundColor: theme.primary },
+            pressed && styles.pressed,
+          ]}>
+          <SymbolView
+            name={{ ios: 'plus.circle.fill', android: 'add_circle' }}
+            size={20}
+            tintColor={theme.onPrimary}
+          />
+          <ThemedText type="heading" style={{ color: theme.onPrimary }}>
+            Add a receipt
+          </ThemedText>
+        </Pressable>
       </Card>
 
       <SectionHeader title="Your receipts" />
       {receipts.length ? (
         <Card style={styles.listCard}>
-          {receipts.map((receipt, i) => (
-            <ProductRow
-              key={receipt.id}
-              title={q.getStore(receipt.storeId)?.name ?? 'Store'}
-              subtitle={`${receipt.items.length} ${receipt.items.length === 1 ? 'price' : 'prices'} · ${formatShortDate(receipt.date)}`}
-              price={q.receiptTotal(receipt)}
-              href={{ pathname: '/(scan)/receipt/[id]', params: { id: receipt.id } }}
-              divider={i > 0}
-            />
-          ))}
+          {receipts.map((receipt, i) => {
+            const store = q.getStore(receipt.storeId);
+            return (
+              <ProductRow
+                key={receipt.id}
+                title={store?.name ?? 'Store'}
+                subtitle={`${receipt.items.length} ${receipt.items.length === 1 ? 'price' : 'prices'} · ${formatShortDate(receipt.date)}`}
+                leading={store ? <StoreBadge store={store} /> : undefined}
+                price={q.receiptTotal(receipt)}
+                href={{ pathname: '/(scan)/receipt/[id]', params: { id: receipt.id } }}
+                divider={i > 0}
+              />
+            );
+          })}
         </Card>
       ) : (
         <ThemedText type="small" themeColor="textSecondary">
@@ -109,11 +113,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.two,
+    minHeight: 50,
+    paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.three,
-    borderRadius: Radius.md,
+    borderRadius: Radius.pill,
     marginTop: Spacing.two,
   },
-  pressed: { opacity: 0.8 },
+  pressed: { opacity: 0.85 },
   listCard: { paddingVertical: 0, gap: 0 },
   privacyRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
 });

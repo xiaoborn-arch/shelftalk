@@ -1,8 +1,10 @@
 import type { Product } from '@/types/models';
 
-export const products: Product[] = [
+import { PRODUCT_IMAGES } from './product-images';
+
+const rawProducts: Product[] = [
   // Grocery
-  { id: 'p-milk', name: 'Whole Milk', category: 'Grocery', unit: '1 gal', basePrice: 3.99 },
+  { id: 'p-milk', name: 'Whole Milk', category: 'Grocery', unit: '4 L', basePrice: 3.99 },
   { id: 'p-eggs', name: 'Large Eggs', category: 'Grocery', unit: '12 ct', basePrice: 3.49 },
   { id: 'p-bread', name: 'Whole Wheat Bread', category: 'Grocery', unit: '20 oz', basePrice: 2.99 },
   { id: 'p-bananas', name: 'Bananas', category: 'Grocery', unit: '1 lb', basePrice: 0.65 },
@@ -11,9 +13,9 @@ export const products: Product[] = [
   { id: 'p-coffee', name: 'Ground Coffee', category: 'Grocery', unit: '12 oz', basePrice: 8.99 },
   { id: 'p-apples', name: 'Gala Apples', category: 'Grocery', unit: '3 lb bag', basePrice: 4.29 },
   // Gas
-  { id: 'p-regular', name: 'Regular Unleaded', category: 'Gas', unit: 'per gal', basePrice: 3.29 },
-  { id: 'p-premium', name: 'Premium Unleaded', category: 'Gas', unit: 'per gal', basePrice: 4.09 },
-  { id: 'p-diesel', name: 'Diesel', category: 'Gas', unit: 'per gal', basePrice: 3.89 },
+  { id: 'p-regular', name: 'Regular Unleaded', category: 'Gas', unit: 'per L', basePrice: 1.55 },
+  { id: 'p-premium', name: 'Premium Unleaded', category: 'Gas', unit: 'per L', basePrice: 1.79 },
+  { id: 'p-diesel', name: 'Diesel', category: 'Gas', unit: 'per L', basePrice: 1.65 },
   // Retail
   { id: 'p-towels', name: 'Paper Towels', category: 'Retail', unit: '6 rolls', basePrice: 9.99 },
   { id: 'p-detergent', name: 'Laundry Detergent', category: 'Retail', unit: '92 oz', basePrice: 12.99 },
@@ -32,3 +34,8 @@ export const products: Product[] = [
   { id: 'p-fries', name: 'Large Fries', category: 'Restaurants', unit: '1 order', basePrice: 3.29 },
   { id: 'p-wings', name: 'Chicken Wings', category: 'Restaurants', unit: '10 pc', basePrice: 12.99 },
 ];
+
+export const products: Product[] = rawProducts.map((p) => ({
+  ...p,
+  image: PRODUCT_IMAGES[p.id],
+}));
